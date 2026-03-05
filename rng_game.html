@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drink RNG Game</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); margin: 0; padding: 20px; min-height: 100vh; }
+        .container { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+        .panel { background: #fff; padding: 30px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.3); }
+        #game { min-width: 350px; text-align: center; }
+        #shop { min-width: 300px; display: none; }
+        #shop.visible { display: block; }
+        #inventory-panel { min-width: 300px; display: none; }
+        #inventory-panel.visible { display: block; }
+        #shop-toggle { background: #FF6B6B !important; font-size: 1em !important; padding: 10px !important; margin-top: 20px; }
+        #inventory-toggle { background: #4CAF50 !important; font-size: 1em !important; padding: 10px !important; margin-top: 10px; }
+        #friends-panel { min-width: 300px; display: none; }
+        #friends-panel.visible { display: block; }
+        #friends-toggle { background: #2196F3 !important; font-size: 1em !important; padding: 10px !important; margin-top: 10px; }
+        .stats { text-align: center; margin-bottom: 20px; padding: 15px; background: #e8f4f8; border-radius: 5px; }
+        .stats-value { font-size: 1.5em; font-weight: bold; color: #0066cc; }
+        button { padding: 10px 20px; font-size: 1em; cursor: pointer; background: #667eea; color: white; border: none; border-radius: 5px; margin: 5px; transition: 0.2s; }
+        button:hover { background: #5568d3; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        button:active { transform: scale(0.98); }
+        #message { margin-top: 20px; font-weight: bold; font-size: 1.2em; min-height: 30px; }
+        .drink-roll { font-size: 2em; margin: 20px 0; animation: bounce 0.5s; }
+        @keyframes bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+        .rarity-common { color: #888; }
+        .rarity-uncommon { color: #4CAF50; }
+        .rarity-rare { color: #0066ff; }
+        .rarity-legendary { color: #FFD700; }
+        .rarity-mythic { color: #9D4EDD; font-weight: bold; text-shadow: 0 0 10px #9D4EDD; }
+        .rarity-secret { color: #FF1493; font-weight: bold; text-shadow: 0 0 15px #FF1493; animation: pulse 1.5s infinite; }
+        .rarity-godly { color: #00FFFF; font-weight: bold; text-shadow: 0 0 20px #00FFFF, 0 0 40px #0099FF; animation: pulse 1s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+        .shop-item { background: #f9f9f9; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; text-align: left; display: flex; justify-content: space-between; align-items: center; }
+        .item-name { font-weight: bold; }
+        .item-price { color: #ff9900; font-weight: bold; }
+        .inventory { background: #e8f8e8; padding: 15px; border-radius: 5px; margin-top: 20px; }
+        .inventory-list { text-align: left; }
+        .drink-item { padding: 5px 0; border-bottom: 1px solid #ddd; }
+        .roll-button { background: #FF6B6B; font-size: 1.1em; padding: 15px; }
+        .roll-button:hover { background: #FF5252; }
+        #admin-panel { position: fixed; bottom: 20px; right: 20px; background: linear-gradient(135deg, #222 0%, #111 100%); color: #fff; padding: 0; border-radius: 10px; width: 380px; max-height: 600px; overflow-y: auto; display: none; z-index: 1000; border: 2px solid #667eea; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+        #admin-panel.visible { display: block; }
+        #admin-panel-header { background: #667eea; padding: 15px; border-radius: 8px 8px 0 0; font-weight: bold; font-size: 1.1em; display: flex; justify-content: space-between; align-items: center; }
+        #admin-panel-header button { background: #FF6B6B; padding: 5px 10px; font-size: 0.9em; margin: 0; }
+        #admin-panel-content { padding: 15px; }
+        .admin-tabs { display: flex; gap: 5px; margin-bottom: 15px; border-bottom: 2px solid #444; }
+        .admin-tab { padding: 10px 15px; background: #333; border: none; color: #fff; cursor: pointer; font-size: 0.9em; border-radius: 4px 4px 0 0; }\n        .admin-tab.active { background: #667eea; }
+        .admin-tab-content { display: none; }
+        .admin-tab-content.active { display: block; }
+        .admin-tabs { display: flex; gap: 5px; margin-bottom: 15px; border-bottom: 2px solid #444; }
+        .admin-tab { padding: 10px 15px; background: #333; border: none; color: #fff; cursor: pointer; font-size: 0.9em; border-radius: 4px 4px 0 0; }
+        .admin-tab.active { background: #667eea; }
+        .admin-tab-content { display: none; }
+        .admin-tab-content.active { display: block; }
+        .admin-section { margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid #444; }
+        .admin-section:last-child { border-bottom: none; }
+        .admin-section-title { font-weight: bold; color: #667eea; margin-bottom: 10px; font-size: 0.95em; text-transform: uppercase; }
+        .admin-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+        .admin-row label { flex: 1; margin: 0; font-size: 0.9em; }
+        .admin-row input { flex: 1; padding: 6px; border: 1px solid #555; border-radius: 4px; background: #333; color: #fff; font-size: 0.9em; }
+        .admin-row button { flex: 0.8; padding: 6px 10px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85em; }
+        .admin-row button:hover { background: #5568d3; }
+        .admin-btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .admin-btn-full { grid-column: 1 / -1; }
+        .admin-quick-preset { background: #333; padding: 8px; border-radius: 4px; cursor: pointer; border: 1px solid #555; color: #fff; margin-bottom: 5px; font-size: 0.85em; text-align: center; }
+        .admin-quick-preset:hover { background: #444; border-color: #667eea; }
+        .admin-stats { background: #333; padding: 10px; border-radius: 4px; font-size: 0.85em; }
+        .admin-stat-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #555; }
+        .admin-stat-row:last-child { border-bottom: none; }
+        #admin-panel::-webkit-scrollbar { width: 6px; }
+        #admin-panel::-webkit-scrollbar-track { background: transparent; }
+        #admin-panel::-webkit-scrollbar-thumb { background: #667eea; border-radius: 3px; }
+        #auth-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 2000; }
+        #auth-modal.hidden { display: none; }
+        #auth-container { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 40px; border-radius: 15px; width: 400px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+        #auth-title { font-size: 2em; color: white; margin-bottom: 25px; text-align: center; font-weight: bold; }
+        .auth-input { width: 100%; padding: 12px; margin-bottom: 15px; border: 2px solid white; border-radius: 5px; font-size: 1em; background: rgba(255,255,255,0.9); }
+        .auth-input::placeholder { color: #999; }
+        #auth-button { width: 100%; padding: 12px; background: #FF6B6B; color: white; border: none; border-radius: 5px; font-size: 1.1em; font-weight: bold; cursor: pointer; }
+        #auth-button:hover { background: #FF5252; }
+        #auth-toggle { text-align: center; margin-top: 15px; color: white; cursor: pointer; }
+        #auth-toggle a { color: #FFE082; text-decoration: underline; }
+        #user-info { position: fixed; top: 15px; right: 15px; background: rgba(0,0,0,0.7); color: white; padding: 10px 15px; border-radius: 5px; font-size: 0.9em; z-index: 999; }
+        #user-info button { background: #FF6B6B; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer; margin-left: 10px; font-size: 0.9em; }
+        #profile-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 1999; }
+        #profile-modal.visible { display: flex; }
+        #profile-container { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 40px; border-radius: 15px; width: 500px; max-height: 80vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.5); color: white; }
+        #profile-header { text-align: center; margin-bottom: 30px; }
+        .profile-username { font-size: 2.5em; font-weight: bold; margin-bottom: 10px; }
+        .profile-divider { height: 2px; background: rgba(255,255,255,0.3); margin: 20px 0; }
+        .profile-stat { display: flex; justify-content: space-between; padding: 12px 0; font-size: 1.1em; border-bottom: 1px solid rgba(255,255,255,0.2); }
+        .profile-stat-label { font-weight: bold; }
+        .profile-stat-value { color: #FFE082; font-weight: bold; }
+        #profile-close { position: absolute; top: 20px; right: 30px; background: #FF6B6B; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-size: 1em; }
+    </style>
+</head>
+<body>
+    <div id="auth-modal">
+        <div id="auth-container">
+            <div id="auth-title">🍹 Drink RNG Game</div>
+            <form id="auth-form">
+                <input type="text" id="auth-username" class="auth-input" placeholder="Username" required>
+                <input type="password" id="auth-password" class="auth-input" placeholder="Password" required>
+                <button type="submit" id="auth-button">Login</button>
+            </form>
+            <div id="auth-toggle">
+                Don't have an account? <a id="auth-toggle-link" href="#">Create one</a>
+            </div>
+        </div>
+    </div>
+
+    <div id="user-info">
+        <span id="user-display">Loading...</span>
+        <button onclick="showProfile()">👤 Profile</button>
+        <button onclick="logout()">Logout</button>
+    </div>
+
+    <div id="profile-modal">
+        <button id="profile-close" onclick="closeProfile()">✕ Close</button>
+        <div id="profile-container">
+            <div id="profile-header">
+                <div class="profile-username" id="profile-name"></div>
+                <small>Member stats</small>
+            </div>
+            <div class="profile-divider"></div>
+            <div id="profile-stats"></div>
+        </div>
+    </div>
+    <div class="container">
+        <div class="panel" id="game">
+            <h1>🍹 Drink RNG Game</h1>
+            <div class="stats">
+                <div>Coins: <span class="stats-value" id="coins">100</span></div>
+                <div>Total Rolls: <span class="stats-value" id="rolls">0</span></div>
+                <div>Rebirths: <span class="stats-value" id="rebirth-count">0</span></div>
+            </div>
+            <p>Roll for a random drink! (1 coin per roll)</p>
+            <button class="roll-button" id="rollBtn">🎲 ROLL FOR A DRINK</button>
+            <button id="shop-toggle">💰 OPEN SHOP</button>
+            <button id="inventory-toggle">🥤 INVENTORY</button>
+            <button id="friends-toggle">👥 FRIENDS</button>
+            <button onclick="triggerRebirth()" style="background: linear-gradient(135deg, #FFD700, #FF6B6B); font-size: 1em; padding: 10px; margin-top: 10px;">✨ REBIRTH (500 coins)</button>
+            <div id="message"></div>
+            <div id="event-status" style="margin-top: 10px; padding: 8px; background: #fff3cd; border: 2px solid #FFD700; border-radius: 5px; display: none; font-weight: bold; color: #333;"></div>
+            <div class="drink-roll" id="drink-display"></div>
+        </div>
+
+        <div class="panel" id="inventory-panel">
+            <h2>🥤 Collected Drinks</h2>
+            <button id="close-inventory" style="width: 100%; padding: 8px; background: #2196F3; border: none; color: white; border-radius: 5px; cursor: pointer; margin-bottom: 15px;">← Back</button>
+            <div class="inventory" id="inventory-panel-content">
+                <div class="inventory-list" id="inventory-panel-list">
+                    <p>No drinks collected yet</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel" id="shop">
+            <h2>💰 Drink Shop</h2>
+            <div class="stats">
+                <div>Coins: <span class="stats-value" id="balance">100</span></div>
+            </div>
+            <div id="shop-items"></div>
+            <div class="inventory">
+                <h3>🥤 Collected Drinks</h3>
+                <div class="inventory-list" id="inventory">
+                    <p>No drinks collected yet</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel" id="friends-panel">
+            <h2>👥 Friends List</h2>
+            <button id="close-friends" style="width: 100%; padding: 8px; background: #2196F3; border: none; color: white; border-radius: 5px; cursor: pointer; margin-bottom: 15px;">← Back</button>
+            <div style="margin-bottom: 15px;">
+                <input type="text" id="friend-username" placeholder="Enter username" style="width: 70%; padding: 8px; border: 1px solid #ddd; border-radius: 5px;">
+                <button onclick="addFriend()" style="width: 25%; padding: 8px; background: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer; margin-left: 5px;">Add</button>
+            </div>
+            <div class="inventory" id="friends-list" style="max-height: 400px; overflow-y: auto;">
+                <p>No friends added yet</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="admin-panel">
+        <div id="admin-panel-header">
+            <span>👨‍💻 ADMIN PANEL</span>
+            <button onclick="toggleAdminPanel()">✕</button>
+        </div>
+        <div id="admin-panel-content">
+            <!-- Tabs -->
+            <div class="admin-tabs">
+                <button class="admin-tab active" onclick="switchAdminTab('stats')">📊 Stats</button>
+                <button class="admin-tab" onclick="switchAdminTab('powers')">⚡ Powers</button>
+            </div>
+
+            <!-- STATS TAB -->
+            <div id="admin-tab-stats" class="admin-tab-content active">
+            <!-- Quick Presets -->
+            <div class="admin-section">
+                <div class="admin-section-title">⚡ Quick Presets</div>
+                <button class="admin-quick-preset" onclick="adminPreset('rich')">💰 Rich Mode (10k coins)</button>
+                <button class="admin-quick-preset" onclick="adminPreset('reset')">🔄 Reset Game</button>
+                <button class="admin-quick-preset" onclick="adminPreset('fill')">🎁 Fill Inventory</button>
+            </div>
+
+            <!-- Coins Management -->
+            <div class="admin-section">
+                <div class="admin-section-title">💵 Coins</div>
+                <div class="admin-row">
+                    <input type="number" id="admin-coins" placeholder="Set coins">
+                    <button onclick="setCoins()">SET</button>
+                </div>
+                <div class="admin-row">
+                    <input type="number" id="admin-add-coins" placeholder="Add coins">
+                    <button onclick="addCoins()">ADD</button>
+                </div>
+            </div>
+
+            <!-- Rolls Management -->
+            <div class="admin-section">
+                <div class="admin-section-title">🎲 Rolls</div>
+                <div class="admin-row">
+                    <input type="number" id="admin-rolls" placeholder="Set rolls">
+                    <button onclick="setRolls()">SET</button>
+                </div>
+            </div>
+
+            <!-- Rebirth Management -->
+            <div class="admin-section">
+                <div class="admin-section-title">🔄 Set Rebirths</div>
+                <div class="admin-row">
+                    <input type="number" id="admin-rebirths" placeholder="Set rebirth count">
+                    <button onclick="setRebirths()">SET</button>
+                </div>
+            </div>
+
+            <!-- Inventory Management -->
+            <div class="admin-section">
+                <div class="admin-section-title">🥤 Inventory</div>
+                <button class="admin-quick-preset" onclick="resetInventory()">Clear All Drinks</button>
+                <button class="admin-quick-preset" onclick="addRandomDrinks()">Add Random Drinks</button>
+                
+                <!-- Add Drink to Inventory -->
+                <div style="margin-top: 10px; padding: 10px; background: rgba(255, 255, 255, 0.05); border-radius: 5px;">
+                    <div style="margin-bottom: 8px; font-size: 0.9em;">Add Drink to Inventory:</div>
+                    <select id="admin-drink-select" style="padding: 5px; margin-right: 5px; width: 60%; font-size: 0.9em;">
+                        <option value="">Select a drink...</option>
+                    </select>
+                    <input type="number" id="admin-drink-quantity" value="1" min="1" style="padding: 5px; width: 50px; font-size: 0.9em;">
+                    <button onclick="addDrinkToInventory()" style="padding: 5px 10px; margin-top: 5px; width: 100%; background: #4CAF50; color: white; border: none; border-radius: 3px; cursor: pointer; font-size: 0.9em;">Add</button>
+                </div>
+            </div>
+
+            <!-- Game Stats -->
+            <div class="admin-section">
+                <div class="admin-section-title">📊 Game Stats</div>
+                <div class="admin-stats">
+                    <div class="admin-stat-row">
+                        <span>Current Coins:</span>
+                        <span id="admin-show-coins">0</span>
+                    </div>
+                    <div class="admin-stat-row">
+                        <span>Total Rolls:</span>
+                        <span id="admin-show-rolls">0</span>
+                    </div>
+                    <div class="admin-stat-row">
+                        <span>Unique Drinks:</span>
+                        <span id="admin-show-unique">0</span>
+                    </div>
+                    <div class="admin-stat-row">
+                        <span>Total Drinks:</span>
+                        <span id="admin-show-total">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Game Options -->
+            <div class="admin-section">
+                <div class="admin-section-title">⚙️ Options</div>
+                <label style="margin-bottom: 10px; cursor: pointer;">
+                    <input type="checkbox" id="admin-free-rolls" onchange="toggleFreeRolls()"> Free Rolls Mode
+                </label>
+            </div>
+
+            <!-- Events -->
+            <div class="admin-section">
+                <div class="admin-section-title">🐰 Easter Event</div>
+                <button class="admin-quick-preset" onclick="activateEasterEvent()" style="background: #FFD700; color: #333; font-weight: bold;">🐰 Activate Event (3 rolls, 2x coins)</button>
+                <div style="margin-top: 10px; padding: 8px; background: rgba(255, 215, 0, 0.1); border: 1px solid #FFD700; border-radius: 3px; text-align: center; font-size: 0.9em; color: #FFD700;">
+                    Auto-triggers every 10 minutes
+                </div>
+            </div>
+
+            <!-- Blood Moon Event -->
+            <div class="admin-section">
+                <div class="admin-section-title">🌙 Blood Moon Event</div>
+                <button class="admin-quick-preset" onclick="activateBloodmoonEvent()" style="background: #8B0000; color: #fff; font-weight: bold;">🌙 Activate Event (5 rolls, 3x coins)</button>
+                <div style="margin-top: 10px; padding: 8px; background: rgba(139, 0, 0, 0.1); border: 1px solid #8B0000; border-radius: 3px; text-align: center; font-size: 0.9em; color: #8B0000;">
+                    Auto-triggers every 15 minutes
+                </div>
+            </div>
+
+            <!-- Rebirth System -->
+            <div class="admin-section">
+                <div class="admin-section-title">🔄 Rebirth</div>
+                <button class="admin-quick-preset" onclick="triggerRebirth()" style="background: linear-gradient(135deg, #FFD700, #FF6B6B); color: white; font-weight: bold;">✨ Rebirth (Need 500 coins)</button>
+                <div style="margin-top: 10px; padding: 8px; background: rgba(255, 215, 0, 0.1); border: 1px solid #FFD700; border-radius: 3px; text-align: center; font-size: 0.9em; color: #333;">
+                    Reset game + Get bonus coins<br>Rebirth #<span id="admin-rebirth-count">0</span>
+                </div>
+            </div>
+            </div>
+
+            <!-- POWERS TAB -->
+            <div id="admin-tab-powers" class="admin-tab-content">
+            <div class="admin-section">
+                <div class="admin-section-title">⚡ Power Inventory</div>
+                <div id="admin-powers-list" style="margin-bottom: 10px;"></div>
+                <button class="admin-quick-preset" onclick="addPowerStock('multiplier')">➕ Add Multiplier 2x</button>
+                <button class="admin-quick-preset" onclick="addPowerStock('free_roll')">➕ Add Free Roll</button>
+                <button class="admin-quick-preset" onclick="addPowerStock('lucky_streak')">➕ Add Lucky Streak</button>
+                <button class="admin-quick-preset" onclick="addPowerStock('mega_roll')">➕ Add Mega Roll</button>
+                <button class="admin-quick-preset" onclick="addPowerStock('cash_boost')">➕ Add Cash Boost</button>
+                <button class="admin-quick-preset" onclick="addPowerStock('lucky_dice')">➕ Add Lucky Dice</button>
+            </div>
+            <div class="admin-section">
+                <div class="admin-section-title">🔧 Manage Powers</div>
+                <button class="admin-quick-preset" onclick="resetPowers()" style="background: #FF6B6B;">Clear All Powers</button>
+            </div>
+            </div>
+            </div>
+        </div>
+    <script>
+        let coins = 100;
+        let totalRolls = 0;
+        let inventory = {};
+        let freeRollsMode = false;
+        let powers = {};
+        let currentUser = null;
+        let authMode = 'login';
+        let friends = [];
+        let rebirths = 0;
+        let easterEventActive = false;
+        let eventCountdownInterval = null;
+        let nextEventTime = null;
+        let eventDuration = 3; // Event lasts for 3 rolls
+        let bloodmoonEventActive = false;
+        let bloodmoonCountdownInterval = null;
+        let nextBloodmoonTime = null;
+        let bloodmoonDuration = 5; // Blood moon lasts for 5 rolls
+
+        const drinks = [
+            { name: '💧 Water', rarity: 'common', weight: 30, value: 0 },
+            { name: '🥛 Milk', rarity: 'common', weight: 25, value: 0 },
+            { name: '☕ Coffee', rarity: 'common', weight: 20, value: 0 },
+            { name: '🧃 Lemonade', rarity: 'common', weight: 18, value: 0 },
+            { name: '🥤 Soda', rarity: 'common', weight: 15, value: 1 },
+            { name: '🧊 Iced Water', rarity: 'common', weight: 12, value: 0 },
+            { name: '🧃 Orange Juice', rarity: 'uncommon', weight: 15, value: 2 },
+            { name: '🍹 Tropical Punch', rarity: 'uncommon', weight: 12, value: 2 },
+            { name: '🍵 Tea', rarity: 'uncommon', weight: 10, value: 2 },
+            { name: '🧉 Açai Bowl', rarity: 'uncommon', weight: 9, value: 2 },
+            { name: '🍓 Berry Smoothie', rarity: 'uncommon', weight: 8, value: 3 },
+            { name: '🍊 Mango Juice', rarity: 'uncommon', weight: 7, value: 2 },
+            { name: '🥕 Carrot Juice', rarity: 'uncommon', weight: 6, value: 2 },
+            { name: '🥤 Energy Drink', rarity: 'rare', weight: 8, value: 5 },
+            { name: '🧋 Boba Tea', rarity: 'rare', weight: 6, value: 5 },
+            { name: '🍷 Wine', rarity: 'rare', weight: 5, value: 5 },
+            { name: '🍸 Cocktail', rarity: 'rare', weight: 5, value: 5 },
+            { name: '🍹 Mojito', rarity: 'rare', weight: 4, value: 6 },
+            { name: '🍺 Beer', rarity: 'rare', weight: 4, value: 4 },
+            { name: '🥃 Matcha Latte', rarity: 'rare', weight: 4, value: 5 },
+            { name: '🍾 Champagne', rarity: 'legendary', weight: 2, value: 15 },
+            { name: '✨ Golden Shake', rarity: 'legendary', weight: 1, value: 20 },
+            { name: '🍷 Rare Wine', rarity: 'legendary', weight: 1, value: 18 },
+            { name: '👑 Diamond Drink', rarity: 'legendary', weight: 1, value: 25 },
+            { name: '🌟 Cosmic Cola', rarity: 'legendary', weight: 1, value: 22 },
+            { name: '🔮 Mystic Potion', rarity: 'mythic', weight: 0.5, value: 50 },
+            { name: '⚡ Thunder Elixir', rarity: 'mythic', weight: 0.5, value: 55 },
+            { name: '🌙 Moonlight Nectar', rarity: 'mythic', weight: 0.5, value: 48 },
+            { name: '🐉 Dragon\'s Breath', rarity: 'mythic', weight: 0.5, value: 60 },
+            { name: '💎 Secret Elixir', rarity: 'secret', weight: 0.2, value: 75 },
+            { name: '🎭 Phantom\'s Brew', rarity: 'secret', weight: 0.2, value: 80 },
+            { name: '🔥 Infernal Flame', rarity: 'secret', weight: 0.2, value: 85 },
+            { name: '🌈 Celestial Dream', rarity: 'godly', weight: 0.1, value: 150 },
+            { name: '👹 Void Walker', rarity: 'godly', weight: 0.1, value: 160 },
+            { name: '⭐ Eternal Star', rarity: 'godly', weight: 0.1, value: 175 }
+        ];
+
+        const shopDrinks = [
+            { name: '🧃 Orange Juice Bundle', drinkName: '🧃 Orange Juice', price: 5 },
+            { name: '🍹 Tropical Punch Pack', drinkName: '🍹 Tropical Punch', price: 5 },
+            { name: '🥤 Energy Drink x3', drinkName: '🥤 Energy Drink', count: 3, price: 10 },
+            { name: '🍷 Wine Collection', drinkName: '🍷 Wine', count: 2, price: 8 },
+            { name: '🍾 Champagne Bottle', drinkName: '🍾 Champagne', count: 1, price: 25 },
+            { name: '✨ Golden Shake x2', drinkName: '✨ Golden Shake', count: 2, price: 35 },
+            { name: '☕ Coffee Overload x5', drinkName: '☕ Coffee', count: 5, price: 8 },
+            { name: '🥛 Milk Carton x4', drinkName: '🥛 Milk', count: 4, price: 6 },
+            { name: '🍵 Tea Ceremony x3', drinkName: '🍵 Tea', count: 3, price: 7 },
+            { name: '💰 Quick Coin Boost', type: 'coins', amount: 100, price: 50 },
+            { name: '🎲 Free Rolls Bundle', type: 'free_rolls', amount: 5, price: 40 },
+            { name: '😍 Lucky Draw Pack', type: 'lucky_draw', amount: 10, price: 30 }
+        ];
+
+        const powersList = [
+            { id: 'multiplier', name: '✖️ 2x Coin Multiplier', description: 'Double all coin rewards', icon: '✖️' },
+            { id: 'free_roll', name: '🎲 Free Roll Token', description: 'Roll without spending coins', icon: '🎲' },
+            { id: 'lucky_streak', name: '🍀 Lucky Streak', description: '3 free rolls in a row', icon: '🍀' },
+            { id: 'mega_roll', name: '💥 Mega Roll', description: 'Guaranteed rare drink', icon: '💥' },
+            { id: 'cash_boost', name: '💰 Cash Boost', description: 'Add 50 coins instantly', icon: '💰' },
+            { id: 'lucky_dice', name: '🎯 Lucky Dice', description: 'Higher chance for rares', icon: '🎯' }
+        ];
+
+        function getRandomDrink() {
+            const totalWeight = drinks.reduce((sum, d) => sum + d.weight, 0);
+            let random = Math.random() * totalWeight;
+            for (let drink of drinks) {
+                random -= drink.weight;
+                if (random <= 0) return drink;
+            }
+            return drinks[0];
+        }
+
+        function rollDrink() {
+            console.log("Roll clicked!");
+            if (!freeRollsMode && coins < 1) {
+                document.getElementById('message').textContent = '❌ Not enough coins!';
+                return;
+            }
+            
+            if (!freeRollsMode) {
+                coins -= 1;
+            }
+            totalRolls++;
+            const drink = getRandomDrink();
+            
+            inventory[drink.name] = (inventory[drink.name] || 0) + 1;
+            let coinReward = drink.value;
+            
+            // Apply multiplier if blood moon event is active (highest priority)
+            if (bloodmoonEventActive) {
+                coinReward *= 3;
+                bloodmoonDuration--;
+                if (bloodmoonDuration <= 0) {
+                    bloodmoonEventActive = false;
+                    document.getElementById('message').innerHTML = '<span class="rarity-legendary">🌙 Blood Moon Event ended!</span>';
+                } else {
+                    document.getElementById('message').innerHTML = '<span style="color: #8B0000; font-weight: bold;">🌙 BLOOD MOON 3x COINS! +' + coinReward + ' coins (' + bloodmoonDuration + ' rolls left)</span>';
+                }
+            }
+            // Apply 2x multiplier if easter event is active
+            else if (easterEventActive) {
+                coinReward *= 2;
+                eventDuration--;
+                if (eventDuration <= 0) {
+                    easterEventActive = false;
+                    document.getElementById('message').innerHTML = '<span class="rarity-legendary">🐰 Easter Event ended!</span>';
+                } else {
+                    document.getElementById('message').innerHTML = '<span class="rarity-legendary">🐰 EASTER EVENT 2x COINS! +' + coinReward + ' coins (' + eventDuration + ' rolls left)</span>';
+                }
+            } else {
+                document.getElementById('message').innerHTML = '<span class="rarity-' + drink.rarity + '">You rolled ' + drink.name + '! +' + coinReward + ' coins</span>';
+            }
+            
+            coins += coinReward;
+
+            document.getElementById('drink-display').textContent = drink.name.charAt(0);
+
+            saveUserData();
+            updateStats();
+        }
+
+        function displayShop() {
+            const shopContainer = document.getElementById('shop-items');
+            shopContainer.innerHTML = '';
+            shopDrinks.forEach((item, idx) => {
+                const canAfford = coins >= item.price;
+                const div = document.createElement('div');
+                div.className = 'shop-item';
+                const btnId = 'buy-' + idx;
+                let itemDesc = item.name;
+                div.innerHTML = '<div><div class="item-name">' + itemDesc + '</div></div><div style="display:flex; gap:10px; align-items:center;"><span class="item-price">' + item.price + '</span><button id="' + btnId + '">Buy</button></div>';
+                if (!canAfford) {
+                    div.querySelector('button').disabled = true;
+                }
+                div.querySelector('button').addEventListener('click', function() {
+                    buyItem(idx);
+                });
+                shopContainer.appendChild(div);
+            });
+        }
+
+        function buyItem(itemIdx) {
+            const item = shopDrinks[itemIdx];
+            if (coins >= item.price) {
+                coins -= item.price;
+                
+                if (item.type === 'coins') {
+                    // Add coins directly
+                    coins += item.amount;
+                    document.getElementById('message').textContent = '💰 +' + item.amount + ' coins purchased!';
+                } else if (item.type === 'free_rolls') {
+                    // Add free rolls (toggle free rolls mode for X rolls)
+                    freeRollsMode = true;
+                    setTimeout(() => { freeRollsMode = false; }, item.amount * 1000);
+                    document.getElementById('message').textContent = '🎲 ' + item.amount + ' free rolls activated!';
+                } else if (item.type === 'lucky_draw') {
+                    // Give random drinks
+                    for (let i = 0; i < item.amount; i++) {
+                        const randomDrink = drinks[Math.floor(Math.random() * drinks.length)];
+                        inventory[randomDrink.name] = (inventory[randomDrink.name] || 0) + 1;
+                    }
+                    document.getElementById('message').textContent = '🎁 ' + item.amount + ' lucky drinks received!';
+                } else if (item.drinkName) {
+                    // Regular drink purchase
+                    inventory[item.drinkName] = (inventory[item.drinkName] || 0) + (item.count || 1);
+                    document.getElementById('message').textContent = '✅ Bought ' + item.name + '!';
+                }
+                
+                saveUserData();
+                updateStats();
+            }
+        }
+
+        function buyDrink(drinkName, count) {
+            const item = shopDrinks.find(i => i.drinkName === drinkName);
+            if (item && coins >= item.price) {
+                coins -= item.price;
+                inventory[drinkName] = (inventory[drinkName] || 0) + count;
+                document.getElementById('message').textContent = '✅ Bought ' + drinkName + '!';
+                saveUserData();
+                updateStats();
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('coins').textContent = coins;
+            document.getElementById('balance').textContent = coins;
+            document.getElementById('rolls').textContent = totalRolls;
+            document.getElementById('rebirth-count').textContent = rebirths;
+            displayShop();
+            displayInventory();
+            updateAdminStats();
+        }
+
+        function displayInventory() {
+            const invContainer = document.getElementById('inventory');
+            const invPanelList = document.getElementById('inventory-panel-list');
+            const items = Object.keys(inventory).filter(key => inventory[key] > 0);
+            if (items.length === 0) {
+                const emptyMsg = '<p>No drinks collected yet</p>';
+                invContainer.innerHTML = emptyMsg;
+                invPanelList.innerHTML = emptyMsg;
+                return;
+            }
+            let html = '';
+            items.forEach(drinkName => {
+                const drinkData = drinks.find(d => d.name === drinkName);
+                const sellPrice = Math.ceil(drinkData.value * 0.5); // 50% of roll value
+                const rarityClass = 'rarity-' + drinkData.rarity;
+                html += '<div class="drink-item" style="justify-content: space-between; display: flex;">';
+                html += '<span><span class="' + rarityClass + '">' + drinkName + '</span> <span style="font-weight:bold;">x' + inventory[drinkName] + '</span></span>';
+                html += '<button onclick="sellDrink(\'' + drinkName.replace(/'/g, '\\\'') + '\')\" style="padding: 4px 8px; font-size: 0.8em; background: #FF9800; border: none; color: white; border-radius: 3px; cursor: pointer;">Sell (' + sellPrice + ')</button>';
+                html += '</div>';
+            });
+            invContainer.innerHTML = html;
+            invPanelList.innerHTML = html;
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeAuth();
+            updateStats();
+            populateDrinkSelect();
+            
+            // Attach event listener to auth form
+            const authForm = document.getElementById('auth-form');
+            if (authForm) {
+                authForm.addEventListener('submit', handleAuth);
+            }
+            
+            // Attach event listener to auth toggle link
+            const authToggleLink = document.getElementById('auth-toggle-link');
+            if (authToggleLink) {
+                authToggleLink.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    toggleAuthMode();
+                });
+            }
+            
+            const rollBtn = document.getElementById('rollBtn');
+            if (rollBtn) {
+                rollBtn.addEventListener('click', rollDrink);
+            }
+            const shopToggle = document.getElementById('shop-toggle');
+            const shopPanel = document.getElementById('shop');
+            if (shopToggle && shopPanel) {
+                shopToggle.addEventListener('click', function() {
+                    shopPanel.classList.toggle('visible');
+                    shopToggle.textContent = shopPanel.classList.contains('visible') ? '💰 CLOSE SHOP' : '💰 OPEN SHOP';
+                });
+            }
+            
+            const inventoryToggle = document.getElementById('inventory-toggle');
+            const inventoryPanel = document.getElementById('inventory-panel');
+            const closeInventoryBtn = document.getElementById('close-inventory');
+            if (inventoryToggle && inventoryPanel) {
+                inventoryToggle.addEventListener('click', function() {
+                    inventoryPanel.classList.toggle('visible');
+                    inventoryToggle.textContent = inventoryPanel.classList.contains('visible') ? '🥤 CLOSE' : '🥤 INVENTORY';
+                });
+            }
+            if (closeInventoryBtn && inventoryPanel) {
+                closeInventoryBtn.addEventListener('click', function() {
+                    inventoryPanel.classList.remove('visible');
+                    inventoryToggle.textContent = '🥤 INVENTORY';
+                });
+            }
+            
+            const friendsToggle = document.getElementById('friends-toggle');
+            const friendsPanel = document.getElementById('friends-panel');
+            const closeFriendsBtn = document.getElementById('close-friends');
+            if (friendsToggle && friendsPanel) {
+                friendsToggle.addEventListener('click', function() {
+                    friendsPanel.classList.toggle('visible');
+                    friendsToggle.textContent = friendsPanel.classList.contains('visible') ? '👥 CLOSE' : '👥 FRIENDS';
+                    if (friendsPanel.classList.contains('visible')) {
+                        displayFriendsList();
+                    }
+                });
+            }
+            if (closeFriendsBtn && friendsPanel) {
+                closeFriendsBtn.addEventListener('click', function() {
+                    friendsPanel.classList.remove('visible');
+                    friendsToggle.textContent = '👥 FRIENDS';
+                });
+            }
+            
+            // Start the auto event timers
+            startAutoEventTimer();
+            startAutoBloodmoonTimer();
+            
+            document.addEventListener('keydown', function(e) {
+                if (e.key.toLowerCase() === 'z') {
+                    toggleAdminPanel();
+                }
+            });
+        });
+        
+        function toggleAdminPanel() {
+            const adminPanel = document.getElementById('admin-panel');
+            if (adminPanel) {
+                adminPanel.classList.toggle('visible');
+            }
+        }
+        
+        function setCoins() {
+            const value = parseInt(document.getElementById('admin-coins').value);
+            if (!isNaN(value)) {
+                coins = value;
+                saveUserData();
+                updateStats();
+                document.getElementById('admin-coins').value = '';
+            }
+        }
+        
+        function addCoins() {
+            const value = parseInt(document.getElementById('admin-add-coins').value);
+            if (!isNaN(value)) {
+                coins += value;
+                saveUserData();
+                updateStats();
+                document.getElementById('admin-add-coins').value = '';
+            }
+        }
+        
+        function resetInventory() {
+            inventory = {};
+            saveUserData();
+            updateStats();
+        }
+        
+        function setRolls() {
+            const value = parseInt(document.getElementById('admin-rolls').value);
+            if (!isNaN(value)) {
+                totalRolls = value;
+                saveUserData();
+                updateStats();
+                document.getElementById('admin-rolls').value = '';
+            }
+        }
+        
+        function setRebirths() {
+            const value = parseInt(document.getElementById('admin-rebirths').value);
+            if (!isNaN(value) && value >= 0) {
+                rebirths = value;
+                document.getElementById('message').textContent = '✨ Rebirths set to ' + rebirths + '!';
+                saveUserData();
+                updateStats();
+                document.getElementById('admin-rebirths').value = '';
+            } else {
+                document.getElementById('message').textContent = '⚠️ Enter a valid number!';
+            }
+        }
+        
+        function adminPreset(type) {
+            if (type === 'rich') {
+                coins = 10000;
+                document.getElementById('message').textContent = '💰 Rich mode activated!';
+            } else if (type === 'reset') {
+                coins = 100;
+                totalRolls = 0;
+                inventory = {};
+                document.getElementById('message').textContent = '🔄 Game reset!';
+            } else if (type === 'fill') {
+                drinks.forEach(drink => {
+                    inventory[drink.name] = 5;
+                });
+                document.getElementById('message').textContent = '🎁 Inventory filled!';
+            }
+            saveUserData();
+            updateStats();
+        }
+        
+        function addRandomDrinks() {
+            const count = Math.floor(Math.random() * 5) + 3;
+            for (let i = 0; i < count; i++) {
+                const drink = drinks[Math.floor(Math.random() * drinks.length)];
+                inventory[drink.name] = (inventory[drink.name] || 0) + 1;
+            }
+            document.getElementById('message').textContent = '🎁 Added random drinks!';
+            saveUserData();
+            updateStats();
+        }
+        
+        function addDrinkToInventory() {
+            const drinkName = document.getElementById('admin-drink-select').value;
+            const quantity = parseInt(document.getElementById('admin-drink-quantity').value);
+            
+            if (!drinkName) {
+                document.getElementById('message').textContent = '⚠️ Select a drink!';
+                return;
+            }
+            
+            if (isNaN(quantity) || quantity <= 0) {
+                document.getElementById('message').textContent = '⚠️ Enter valid quantity!';
+                return;
+            }
+            
+            inventory[drinkName] = (inventory[drinkName] || 0) + quantity;
+            document.getElementById('message').textContent = `✅ Added ${quantity}x ${drinkName}!`;
+            document.getElementById('admin-drink-quantity').value = '1';
+            saveUserData();
+            updateStats();
+        }
+        
+        function populateDrinkSelect() {
+            const select = document.getElementById('admin-drink-select');
+            if (!select) return;
+            drinks.forEach(drink => {
+                const option = document.createElement('option');
+                option.value = drink.name;
+                option.textContent = drink.name;
+                select.appendChild(option);
+            });
+        }
+        
+        function toggleFreeRolls() {
+            freeRollsMode = document.getElementById('admin-free-rolls').checked;
+            const msg = freeRollsMode ? '✓ Free rolls enabled' : '✗ Free rolls disabled';
+            document.getElementById('message').textContent = msg;
+        }
+        
+        function updateAdminStats() {
+            document.getElementById('admin-show-coins').textContent = coins;
+            document.getElementById('admin-show-rolls').textContent = totalRolls;
+            const uniqueCount = Object.keys(inventory).filter(key => inventory[key] > 0).length;
+            const totalCount = Object.values(inventory).reduce((a, b) => a + b, 0);
+            document.getElementById('admin-show-unique').textContent = uniqueCount;
+            document.getElementById('admin-show-total').textContent = totalCount;
+            document.getElementById('admin-rebirth-count').textContent = rebirths;
+            updatePowersList();
+        }
+        
+        function switchAdminTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.admin-tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.admin-tab').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Show selected tab
+            const tabId = 'admin-tab-' + tabName;
+            const tabElement = document.getElementById(tabId);
+            if (tabElement) {
+                tabElement.classList.add('active');
+            }
+            
+            // Mark button as active
+            event.target.classList.add('active');
+        }
+        
+        function activateEasterEvent() {
+            easterEventActive = true;
+            eventDuration = 3;
+            document.getElementById('message').textContent = '🐰 Easter Event activated! Next 3 rolls give 2x coins!';
+            updateEventCountdown();
+            saveUserData();
+        }
+        
+        function startAutoEventTimer() {
+            // Clear any existing timer
+            if (eventCountdownInterval) {
+                clearInterval(eventCountdownInterval);
+            }
+            
+            // Set next event time to 10 minutes from now
+            nextEventTime = Date.now() + (10 * 60 * 1000); // 10 minutes
+            
+            // Update countdown every second
+            eventCountdownInterval = setInterval(updateEventCountdown, 1000);
+            updateEventCountdown();
+        }
+        
+        function updateEventCountdown() {
+            const eventStatusEl = document.getElementById('event-status');
+            if (!eventStatusEl) return;
+            
+            let statusHTML = '';
+            let bgColor = '#fff3cd';
+            let borderColor = '#FFD700';
+            let textColor = '#333';
+            
+            if (bloodmoonEventActive) {
+                statusHTML = '🌙 <span style="color: #8B0000; font-weight: bold;">BLOOD MOON ACTIVE!</span> (3x coins, ' + bloodmoonDuration + ' rolls left)';
+                bgColor = 'rgba(139, 0, 0, 0.1)';
+                borderColor = '#8B0000';
+                textColor = '#8B0000';
+                eventStatusEl.style.display = 'block';
+            } else if (easterEventActive) {
+                statusHTML = '🐰 <span style="color: #FFD700; font-weight: bold;">EASTER EVENT ACTIVE!</span> (Rolls left: ' + eventDuration + ')';
+                bgColor = '#fff3cd';
+                borderColor = '#FFD700';
+                textColor = '#333';
+                eventStatusEl.style.display = 'block';
+            } else if (nextBloodmoonTime && nextEventTime) {
+                const timeLeftBM = nextBloodmoonTime - Date.now();
+                const timeLeftEaster = nextEventTime - Date.now();
+                
+                if (timeLeftBM <= 0) {
+                    activateBloodmoonEvent();
+                    startAutoBloodmoonTimer();
+                } else if (timeLeftEaster <= 0) {
+                    activateEasterEvent();
+                    startAutoEventTimer();
+                } else {
+                    const minutesBM = Math.floor(timeLeftBM / 60000);
+                    const secondsBM = Math.floor((timeLeftBM % 60000) / 1000);
+                    const minutesEaster = Math.floor(timeLeftEaster / 60000);
+                    const secondsEaster = Math.floor((timeLeftEaster % 60000) / 1000);
+                    
+                    statusHTML = '🌙 Blood Moon in ' + minutesBM + 'm ' + secondsBM + 's | 🐰 Easter in ' + minutesEaster + 'm ' + secondsEaster + 's';
+                    bgColor = 'rgba(100, 100, 100, 0.1)';
+                    borderColor = '#999';
+                    textColor = '#333';
+                    eventStatusEl.style.display = 'block';
+                }
+            } else if (nextEventTime) {
+                const timeLeft = nextEventTime - Date.now();
+                if (timeLeft <= 0) {
+                    activateEasterEvent();
+                    startAutoEventTimer();
+                } else {
+                    const minutes = Math.floor(timeLeft / 60000);
+                    const seconds = Math.floor((timeLeft % 60000) / 1000);
+                    statusHTML = '⏰ Next Easter Event in: ' + minutes + 'm ' + seconds + 's';
+                    bgColor = '#fff3cd';
+                    borderColor = '#FFD700';
+                    textColor = '#333';
+                    eventStatusEl.style.display = 'block';
+                }
+            }
+            
+            if (statusHTML) {
+                eventStatusEl.innerHTML = statusHTML;
+                eventStatusEl.style.backgroundColor = bgColor;
+                eventStatusEl.style.borderColor = borderColor;
+                eventStatusEl.style.color = textColor;
+            }
+        }
+        
+        function activateBloodmoonEvent() {
+            bloodmoonEventActive = true;
+            bloodmoonDuration = 5;
+            document.getElementById('message').textContent = '🌙 BLOOD MOON ACTIVATED! Next 5 rolls give 3x coins!';
+            updateEventCountdown();
+            saveUserData();
+        }
+        
+        function startAutoBloodmoonTimer() {
+            // Clear any existing timer
+            if (bloodmoonCountdownInterval) {
+                clearInterval(bloodmoonCountdownInterval);
+            }
+            
+            // Set next blood moon time to 15 minutes from now (more rare than Easter)
+            nextBloodmoonTime = Date.now() + (15 * 60 * 1000); // 15 minutes
+            
+            // Update countdown every second
+            bloodmoonCountdownInterval = setInterval(updateEventCountdown, 1000);
+            updateEventCountdown();
+        }
+        
+        function addPowerStock(powerId) {
+            const power = powersList.find(p => p.id === powerId);
+            if (power) {
+                powers[powerId] = (powers[powerId] || 0) + 1;
+                document.getElementById('message').textContent = '➕ Added ' + power.name + ' to stock!';
+                saveUserData();
+                updateAdminStats();
+            }
+        }
+        
+        function removePowerStock(powerId, count = 1) {
+            if (powers[powerId] && powers[powerId] > 0) {
+                powers[powerId] -= count;
+                if (powers[powerId] <= 0) {
+                    delete powers[powerId];
+                }
+                saveUserData();
+                updateAdminStats();
+            }
+        }
+        
+        function updatePowersList() {
+            const powersList_el = document.getElementById('admin-powers-list');
+            const hasPowers = Object.keys(powers).length > 0;
+            
+            if (!hasPowers) {
+                powersList_el.innerHTML = '<p style="color: #999; font-size: 0.85em;">No powers in stock</p>';
+                return;
+            }
+            
+            let html = '';
+            Object.keys(powers).forEach(powerId => {
+                const power = powersList.find(p => p.id === powerId);
+                if (power) {
+                    html += '<div style="background: #333; padding: 8px; margin-bottom: 5px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;">';
+                    html += '<span><strong>' + power.name + '</strong> x' + powers[powerId] + '</span>';
+                    html += '<button onclick="removePowerStock(\'' + powerId + '\')" style="padding: 4px 8px; background: #FF6B6B; border: none; color: white; border-radius: 3px; cursor: pointer; font-size: 0.8em;">Remove</button>';
+                    html += '</div>';
+                }
+            });
+            powersList_el.innerHTML = html;
+        }
+        
+        function sellDrink(drinkName) {
+            const drinkData = drinks.find(d => d.name === drinkName);
+            if (!drinkData || !inventory[drinkName] || inventory[drinkName] <= 0) return;
+            
+            const sellPrice = Math.ceil(drinkData.value * 0.5);
+            coins += sellPrice;
+            inventory[drinkName]--;
+            
+            document.getElementById('message').textContent = '💸 Sold ' + drinkName + ' for ' + sellPrice + ' coins!';
+            saveUserData();
+            updateStats();
+        }
+        
+        function resetPowers() {
+            powers = {};
+            document.getElementById('message').textContent = '🔄 All powers cleared!';
+            saveUserData();
+            updateAdminStats();
+        }
+        
+        function initializeAuth() {
+            const savedUser = localStorage.getItem('currentUser');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                loadUserData();
+                document.getElementById('auth-modal').classList.add('hidden');
+                document.getElementById('user-display').textContent = '👤 ' + currentUser.username;
+            } else {
+                document.getElementById('auth-modal').classList.remove('hidden');
+            }
+        }
+        
+        function toggleAuthMode() {
+            authMode = authMode === 'login' ? 'signup' : 'login';
+            const button = document.getElementById('auth-button');
+            const toggleLink = document.getElementById('auth-toggle-link');
+            const toggleDiv = document.getElementById('auth-toggle');
+            
+            if (authMode === 'signup') {
+                button.textContent = 'Create Account';
+                toggleDiv.innerHTML = 'Already have an account? <a id="auth-toggle-link" href="#">Login</a>';
+            } else {
+                button.textContent = 'Login';
+                toggleDiv.innerHTML = 'Don\'t have an account? <a id="auth-toggle-link" href="#">Create one</a>';
+            }
+            
+            // Re-attach event listener to the new link
+            const newLink = document.getElementById('auth-toggle-link');
+            if (newLink) {
+                newLink.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    toggleAuthMode();
+                });
+            }
+        }
+        
+        function handleAuth(event) {
+            if (event) event.preventDefault();
+            const username = document.getElementById('auth-username').value.trim();
+            const password = document.getElementById('auth-password').value.trim();
+            
+            if (!username || !password) {
+                alert('Please enter username and password');
+                return false;
+            }
+            
+            const users = JSON.parse(localStorage.getItem('users') || '{}');
+            
+            if (authMode === 'login') {
+                if (!users[username] || users[username].password !== password) {
+                    alert('Invalid username or password');
+                    return;
+                }
+            } else {
+                if (users[username]) {
+                    alert('Username already exists');
+                    return;
+                }
+                users[username] = {
+                    password: password,
+                    coins: 100,
+                    totalRolls: 0,
+                    inventory: {},
+                    powers: {},
+                    friends: [],
+                    rebirths: 0
+                };
+            }
+            
+            currentUser = { username: username };
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            localStorage.setItem('users', JSON.stringify(users));
+            
+            if (authMode === 'signup') {
+                coins = 100;
+                totalRolls = 0;
+                inventory = {};
+                powers = {};
+                friends = [];
+                rebirths = 0;
+            } else {
+                loadUserData();
+            }
+            
+            document.getElementById('auth-modal').classList.add('hidden');
+            document.getElementById('user-display').textContent = '👤 ' + username;
+            document.getElementById('auth-username').value = '';
+            document.getElementById('auth-password').value = '';
+            updateStats();
+            return false;
+        }
+        
+        function triggerRebirth() {
+            if (coins < 500) {
+                document.getElementById('message').textContent = '❌ Need 500 coins to rebirth!';
+                return;
+            }
+            
+            // Calculate rebirth reward
+            const rebirthBonus = 100 * (rebirths + 1); // Increases each rebirth
+            
+            // Reset game
+            coins = 100 + rebirthBonus;
+            totalRolls = 0;
+            inventory = {};
+            rebirths++;
+            
+            document.getElementById('message').innerHTML = '<span style="color: #FFD700; font-weight: bold;">✨ REBIRTH SUCCESSFUL! ✨<br>You are now on Rebirth #' + rebirths + ' with ' + rebirthBonus + ' bonus coins!</span>';
+            
+            saveUserData();
+            updateStats();
+        }
+        
+        function saveUserData() {
+            if (!currentUser) return;
+            const users = JSON.parse(localStorage.getItem('users') || '{}');
+            users[currentUser.username] = {
+                password: users[currentUser.username].password,
+                coins: coins,
+                totalRolls: totalRolls,
+                inventory: inventory,
+                powers: powers,
+                friends: friends,
+                rebirths: rebirths
+            };
+            localStorage.setItem('users', JSON.stringify(users));
+        }
+        
+        function loadUserData() {
+            const users = JSON.parse(localStorage.getItem('users') || '{}');
+            const userData = users[currentUser.username];
+            if (userData) {
+                coins = userData.coins || 100;
+                totalRolls = userData.totalRolls || 0;
+                inventory = userData.inventory || {};
+                powers = userData.powers || {};
+                friends = userData.friends || [];
+                rebirths = userData.rebirths || 0;
+            }
+        }
+        
+        function logout() {
+            saveUserData();
+            currentUser = null;
+            localStorage.removeItem('currentUser');
+            coins = 100;
+            totalRolls = 0;
+            inventory = {};
+            rebirths = 0;
+            powers = {};
+            friends = [];
+            authMode = 'login';
+            document.getElementById('auth-modal').classList.remove('hidden');
+            document.getElementById('auth-username').value = '';
+            document.getElementById('auth-password').value = '';
+            document.getElementById('auth-button').textContent = 'Login';
+            document.getElementById('auth-toggle').innerHTML = 'Don\'t have an account? <a id="auth-toggle-link" href="#">Create one</a>';
+            
+            // Re-attach event listener to the new link
+            const authToggleLink = document.getElementById('auth-toggle-link');
+            if (authToggleLink) {
+                authToggleLink.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    toggleAuthMode();
+                });
+            }
+            
+            updateStats();
+        }
+        
+        window.addEventListener('beforeunload', function() {
+            if (currentUser) {
+                saveUserData();
+            }
+        });
+        
+        function addFriend() {
+            const username = document.getElementById('friend-username').value.trim();
+            if (!username) {
+                alert('Please enter a username');
+                return;
+            }
+            
+            const users = JSON.parse(localStorage.getItem('users') || '{}');
+            if (!users[username]) {
+                alert('User "' + username + '" does not exist');
+                return;
+            }
+            
+            if (username === currentUser.username) {
+                alert('You cannot add yourself as a friend');
+                return;
+            }
+            
+            if (friends.includes(username)) {
+                alert(username + ' is already in your friends list');
+                return;
+            }
+            
+            friends.push(username);
+            saveUserData();
+            document.getElementById('friend-username').value = '';
+            document.getElementById('message').textContent = '✅ Added ' + username + ' to friends!';
+            displayFriendsList();
+        }
+        
+        function removeFriend(username) {
+            friends = friends.filter(f => f !== username);
+            saveUserData();
+            document.getElementById('message').textContent = '❌ Removed ' + username + ' from friends';
+            displayFriendsList();
+        }
+        
+        function displayFriendsList() {
+            const friendsList = document.getElementById('friends-list');
+            if (friends.length === 0) {
+                friendsList.innerHTML = '<p>No friends added yet</p>';
+                return;
+            }
+            
+            const users = JSON.parse(localStorage.getItem('users') || '{}');
+            let html = '';
+            friends.forEach(username => {
+                const userData = users[username];
+                const stats = userData ? ' - Coins: ' + userData.coins + ', Rolls: ' + userData.totalRolls : '';
+                html += '<div class="drink-item" style="justify-content: space-between; display: flex; align-items: center;">';
+                html += '<span>' + username + '<small style="color: #999; display: block; font-size: 0.8em;">' + stats + '</small></span>';
+                html += '<button onclick="removeFriend(\'' + username + '\')" style="padding: 4px 8px; font-size: 0.8em; background: #FF6B6B; border: none; color: white; border-radius: 3px; cursor: pointer;">Remove</button>';
+                html += '</div>';
+            });
+            friendsList.innerHTML = html;
+        }
+        
+        function showProfile() {
+            const profileName = document.getElementById('profile-name');
+            const profileStats = document.getElementById('profile-stats');
+            
+            profileName.textContent = currentUser.username;
+            
+            const uniqueDrinks = Object.keys(inventory).filter(key => inventory[key] > 0).length;
+            const totalDrinks = Object.values(inventory).reduce((a, b) => a + b, 0);
+            
+            let html = '';
+            html += '<div class="profile-stat"><span class="profile-stat-label">💰 Coins:</span><span class="profile-stat-value">' + coins + '</span></div>';
+            html += '<div class="profile-stat"><span class="profile-stat-label">🎲 Total Rolls:</span><span class="profile-stat-value">' + totalRolls + '</span></div>';
+            html += '<div class="profile-stat"><span class="profile-stat-label">🔄 Rebirths:</span><span class="profile-stat-value">' + rebirths + '</span></div>';
+            html += '<div class="profile-stat"><span class="profile-stat-label">🥤 Unique Drinks:</span><span class="profile-stat-value">' + uniqueDrinks + '</span></div>';
+            html += '<div class="profile-stat"><span class="profile-stat-label">🍷 Total Drinks:</span><span class="profile-stat-value">' + totalDrinks + '</span></div>';
+            html += '<div class="profile-stat"><span class="profile-stat-label">👥 Friends:</span><span class="profile-stat-value">' + friends.length + '</span></div>';
+            html += '<div class="profile-stat"><span class="profile-stat-label">⚡ Powers:</span><span class="profile-stat-value">' + Object.values(powers).reduce((a, b) => a + b, 0) + '</span></div>';
+            
+            profileStats.innerHTML = html;
+            document.getElementById('profile-modal').classList.add('visible');
+        }
+        
+        function closeProfile() {
+            document.getElementById('profile-modal').classList.remove('visible');
+        }
+    </script>
+</body>
+</html>
